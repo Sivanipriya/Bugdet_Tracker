@@ -19,6 +19,13 @@ const elements = {
   topCategory: document.getElementById("top-category"),
   topCategoryCaption: document.getElementById("top-category-caption"),
   topCategoryTotal: document.getElementById("top-category-total"),
+  todayTotal: document.getElementById("today-total"),
+  todaySpendDate: document.getElementById("today-spend-date"),
+  todayEntryCount: document.getElementById("today-entry-count"),
+  todayCategoryBreakdown: document.getElementById("today-category-breakdown"),
+  todayEmpty: document.getElementById("today-empty"),
+  dailyTotalCaption: document.getElementById("daily-total-caption"),
+  monthDailyList: document.getElementById("month-daily-list"),
   budgetAmount: document.getElementById("budget-amount"),
   budgetSubtitle: document.getElementById("budget-subtitle"),
   budgetInput: document.getElementById("budget-input"),
@@ -336,6 +343,67 @@ function renderCategories() {
   }).join("");
 }
 
+function renderDailyInsights() {
+  const today = new Date();
+  const todayValue = localDateInputValue(today);
+  const todayEntries = state.entries.filter((entry) => entry.date === todayValue);
+  const todayTotal = todayEntries.reduce((sum, entry) => sum + entry.amount, 0);
+  const todayCategoryTotals = new Map();
+  todayEntries.forEach((entry) => {
+    todayCategoryTotals.set(entry.categoryId, (todayCategoryTotals.get(entry.categoryId) || 0) + entry.amount);
+  });
+
+  elements.todayTotal.textContent = formatCurrency(todayTotal);
+  elements.todaySpendDate.textContent = new Intl.DateTimeFormat("en-IN", {
+    weekday: "long",
+    day: "numeric",
+    month: "short",
+  }).format(today);
+  elements.todayEntryCount.textContent = `${todayEntries.length} ${todayEntries.length === 1 ? "expense" : "expenses"}`;
+  elements.todayEmpty.hidden = todayCategoryTotals.size > 0;
+  const todayCategoryList = [...todayCategoryTotals.entries()].sort((a, b) => b[1] - a[1]);
+  elements.todayCategoryBreakdown.innerHTML = todayCategoryList.map(([categoryId, total]) => {
+    const category = state.categories.find((item) => item.id === categoryId) || {
+      name: "Other",
+      icon: "📦",
+      color: "#a7afa8",
+    };
+    const share = todayTotal ? (total / todayTotal) * 100 : 0;
+    return `<div class="category-row today-category-row" role="listitem">
+      <div class="category-info">
+        <span class="category-emoji" style="background-color:${category.color}20">${escapeHtml(category.icon)}</span>
+        <span class="category-name">${escapeHtml(category.name)}</span>
+      </div>
+      <span class="category-total">${formatCurrency(total)}</span>
+      <div class="category-progress"><span style="width:${share}%;background-color:${category.color}"></span></div>
+    </div>`;
+  }).join("");
+
+  const [year, month] = activeMonth.split("-").map(Number);
+  const monthName = new Intl.DateTimeFormat("en-IN", { month: "long" }).format(new Date(year, month - 1, 1));
+  const totalsByDate = new Map();
+  monthEntries().forEach((entry) => {
+    totalsByDate.set(entry.date, (totalsByDate.get(entry.date) || 0) + entry.amount);
+  });
+  const daysInMonth = new Date(year, month, 0).getDate();
+  const maximum = Math.max(...totalsByDate.values(), 0);
+  elements.dailyTotalCaption.textContent =
+    `${monthName} ${year} · ${daysInMonth} days · ${totalsByDate.size} with spending`;
+  elements.monthDailyList.innerHTML = Array.from({ length: daysInMonth }, (_, index) => {
+    const day = index + 1;
+    const date = new Date(year, month - 1, day);
+    const dateValue = localDateInputValue(date);
+    const total = totalsByDate.get(dateValue) || 0;
+    const width = maximum ? (total / maximum) * 100 : 0;
+    const dayLabel = new Intl.DateTimeFormat("en-IN", { day: "numeric", weekday: "short" }).format(date);
+    return `<div class="month-day-row${total ? "" : " no-spending"}" role="listitem">
+      <span class="month-day-date">${escapeHtml(dayLabel)}</span>
+      <span class="month-day-bar" role="progressbar" aria-label="${escapeHtml(dayLabel)} spending" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(width)}"><span style="width:${width}%"></span></span>
+      <span class="month-day-total">${formatCurrency(total)}</span>
+    </div>`;
+  }).join("");
+}
+
 function renderTransactions() {
   const search = elements.search.value.trim().toLocaleLowerCase();
   const filter = elements.filterCategory.value;
@@ -383,6 +451,7 @@ function render() {
   renderCategoryOptions();
   renderSummary();
   renderCategories();
+  renderDailyInsights();
   renderTransactions();
 }
 

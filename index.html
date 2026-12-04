@@ -104,6 +104,34 @@
             </article>
           </section>
 
+          <section class="daily-insights" aria-label="Daily spending details">
+            <article class="panel today-panel" aria-labelledby="today-panel-title">
+              <div class="panel-heading">
+                <div>
+                  <p class="eyebrow">SPENDING TODAY</p>
+                  <h2 id="today-panel-title">Today's spending</h2>
+                </div>
+                <p class="today-total" id="today-total">₹0.00</p>
+              </div>
+              <div class="today-meta">
+                <span id="today-spend-date"></span>
+                <span id="today-entry-count">0 expenses</span>
+              </div>
+              <div class="today-category-list" id="today-category-breakdown" role="list"></div>
+              <p class="today-empty" id="today-empty" hidden>No expenses logged today yet.</p>
+            </article>
+            <article class="panel month-daily-panel" aria-labelledby="month-daily-title">
+              <div class="panel-heading">
+                <div>
+                  <p class="eyebrow">MONTH AT A GLANCE</p>
+                  <h2 id="month-daily-title">Daily totals</h2>
+                </div>
+              </div>
+              <p class="daily-total-caption" id="daily-total-caption"></p>
+              <div class="month-daily-list" id="month-daily-list" role="list"></div>
+            </article>
+          </section>
+
           <section class="content-grid">
             <div class="left-column">
               <article class="panel budget-panel">
