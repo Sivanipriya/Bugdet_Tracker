@@ -64,6 +64,13 @@ function localDateInputValue(date) {
   ].join("-");
 }
 
+function validDateInputValue(value) {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const [year, month, day] = value.split("-").map(Number);
+  const date = new Date(year, month - 1, day);
+  return date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day;
+}
+
 function makeId() {
   if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
     return crypto.randomUUID();
@@ -74,11 +81,22 @@ function makeId() {
 function loadState() {
   try {
     const saved = localStorage.getItem(STORAGE_KEY);
-    if (!saved) return { entries: [], categories: [...DEFAULT_CATEGORIES], budgets: {} };
+    if (!saved) {
+      return {
+        entries: [],
+        categories: [...DEFAULT_CATEGORIES],
+        budgets: {},
+        recurring: { dailyLunchStart: localDateInputValue(new Date()), skippedLunchDates: [] },
+      };
+    }
     const parsed = JSON.parse(saved);
     if (!parsed || !Array.isArray(parsed.entries) || !Array.isArray(parsed.categories)) {
       throw new Error("Saved tracker data has an unexpected format.");
     }
+    const savedRecurring = parsed.recurring && typeof parsed.recurring === "object" ? parsed.recurring : {};
+    const dailyLunchStart = validDateInputValue(savedRecurring.dailyLunchStart)
+      ? savedRecurring.dailyLunchStart
+      : localDateInputValue(new Date());
     return {
       entries: parsed.entries.filter((entry) =>
         entry &&
@@ -97,11 +115,22 @@ function loadState() {
         /^#[0-9a-f]{6}$/i.test(category.color)
       ),
       budgets: parsed.budgets && typeof parsed.budgets === "object" ? parsed.budgets : {},
+      recurring: {
+        dailyLunchStart,
+        skippedLunchDates: Array.isArray(savedRecurring.skippedLunchDates)
+          ? savedRecurring.skippedLunchDates.filter(validDateInputValue)
+          : [],
+      },
     };
   } catch (error) {
     console.error("Could not load saved expense tracker data:", error);
     window.setTimeout(() => showToast("Saved data could not be read. New entries will still work.", true), 0);
-    return { entries: [], categories: [...DEFAULT_CATEGORIES], budgets: {} };
+    return {
+      entries: [],
+      categories: [...DEFAULT_CATEGORIES],
+      budgets: {},
+      recurring: { dailyLunchStart: localDateInputValue(new Date()), skippedLunchDates: [] },
+    };
   }
 }
 
@@ -118,6 +147,50 @@ function saveState() {
     showToast("Could not save. Check your browser storage settings.", true);
     return false;
   }
+}
+
+function syncDailyLunch() {
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const start = new Date(`${state.recurring.dailyLunchStart}T00:00:00`);
+  if (Number.isNaN(start.getTime()) || start > today) return;
+
+  let changed = false;
+  for (const date = start; date <= today; date.setDate(date.getDate() + 1)) {
+    const dateValue = localDateInputValue(date);
+    if (date.getDay() === 0 || state.recurring.skippedLunchDates.includes(dateValue)) continue;
+
+    const alreadyLogged = state.entries.some((entry) =>
+      entry.date === dateValue && entry.recurringId === "daily-lunch"
+    );
+    if (alreadyLogged) continue;
+
+    const manuallyLoggedLunch = state.entries.find((entry) =>
+      entry.date === dateValue &&
+      entry.categoryId === "food" &&
+      entry.amount === 84 &&
+      /\blunch\b/i.test(entry.title)
+    );
+    if (manuallyLoggedLunch) {
+      manuallyLoggedLunch.recurringId = "daily-lunch";
+      changed = true;
+      continue;
+    }
+
+    state.entries.push({
+      id: makeId(),
+      title: "Daily lunch",
+      amount: 84,
+      date: dateValue,
+      categoryId: "food",
+      note: "Auto-added · delete if skipped",
+      recurringId: "daily-lunch",
+      createdAt: date.getTime(),
+    });
+    changed = true;
+  }
+
+  if (changed) saveState();
 }
 
 function showToast(message, isError) {
@@ -418,12 +491,18 @@ function deleteExpense(id) {
   const index = state.entries.findIndex((entry) => entry.id === id);
   if (index < 0) return;
   const [removed] = state.entries.splice(index, 1);
+  const addedSkip = removed.recurringId === "daily-lunch" &&
+    !state.recurring.skippedLunchDates.includes(removed.date);
+  if (addedSkip) state.recurring.skippedLunchDates.push(removed.date);
   if (!saveState()) {
     state.entries.splice(index, 0, removed);
+    if (addedSkip) {
+      state.recurring.skippedLunchDates = state.recurring.skippedLunchDates.filter((date) => date !== removed.date);
+    }
     return;
   }
   render();
-  showToast("Expense deleted");
+  showToast(removed.recurringId === "daily-lunch" ? "Lunch removed for this day" : "Expense deleted");
 }
 
 function changeMonth(offset) {
@@ -441,6 +520,7 @@ function init() {
     month: "short",
   }).format(today);
   elements.expenseDate.value = localDateInputValue(today);
+  syncDailyLunch();
   render();
 
   elements.expenseForm.addEventListener("submit", addExpense);
@@ -462,10 +542,6 @@ function init() {
   document.getElementById("add-category-inline").addEventListener("click", openCategoryDialog);
   document.getElementById("close-category").addEventListener("click", closeCategoryDialog);
   document.getElementById("cancel-category").addEventListener("click", closeCategoryDialog);
-  document.getElementById("jump-to-form").addEventListener("click", () => {
-    document.getElementById("add-expense").scrollIntoView({ behavior: "smooth", block: "center" });
-    elements.expenseTitle.focus({ preventScroll: true });
-  });
   document.getElementById("empty-add").addEventListener("click", () => {
     document.getElementById("add-expense").scrollIntoView({ behavior: "smooth", block: "center" });
     elements.expenseTitle.focus({ preventScroll: true });

@@ -75,8 +75,7 @@ h1 span { color: var(--green); }
 .heading-copy { margin: 10px 0 0; color: #8d9790; font-size: 12px; }
 .primary-button { min-height: 41px; border: 0; border-radius: 8px; padding: 0 17px; background: var(--green); color: #fff; font-weight: 600; font-size: 12px; display: inline-flex; align-items: center; justify-content: center; gap: 7px; transition: background .18s, transform .18s; }
 .primary-button:hover { background: var(--green-dark); transform: translateY(-1px); }
-.heading-add { margin-bottom: 2px; }
-.heading-add span, .submit-button span { font-size: 18px; font-weight: 400; line-height: 0; }
+.submit-button span { font-size: 18px; font-weight: 400; line-height: 0; }
 .month-toolbar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
 .month-picker { display: flex; align-items: center; gap: 10px; }
 .month-arrow { width: 29px; height: 29px; border: 1px solid var(--line); background: #fff; color: #737e76; border-radius: 7px; font-size: 19px; line-height: 1; }
@@ -265,8 +264,6 @@ h1 span { color: var(--green); }
   .page-heading h1 { font-size: 28px; letter-spacing: -1.2px; }
   .heading-copy { max-width: 265px; font-size: 10px; line-height: 1.5; }
   .mobile-break { display: initial; }
-  .heading-add { min-height: 34px; margin-left: auto; padding: 0 9px; flex: 0 0 auto; font-size: 9px; }
-  .heading-add span { font-size: 15px; }
   .month-toolbar { flex-wrap: wrap; gap: 8px; margin-bottom: 11px; }
   .month-picker { gap: 5px; }
   .month-arrow { width: 25px; height: 25px; font-size: 17px; }
